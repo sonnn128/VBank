@@ -1,0 +1,23 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: vbank-mysql-dev
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: vbank
+      MYSQL_USER: vbank
+      MYSQL_PASSWORD: vbank
+    ports:
+      - "3306:3306"
+    volumes:
+      - ./data/mysql_data:/var/lib/mysql
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - vbank-network
+
+volumes:
+  mysql_data:
+
+networks:
+  vbank-network:
+    driver: bridge

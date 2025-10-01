@@ -1,0 +1,59 @@
+version: '3.8'
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: vbank-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: vbank
+      MYSQL_USER: vbank
+      MYSQL_PASSWORD: vbank
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - vbank-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 20s
+      retries: 10
+
+  server:
+    build: ./server
+    container_name: vbank-server
+    ports:
+      - "8888:8888"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/vbank
+      SPRING_DATASOURCE_USERNAME: vbank
+      SPRING_DATASOURCE_PASSWORD: vbank
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - vbank-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8888/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  client:
+    build: ./client
+    container_name: vbank-client
+    ports:
+      - "3000:80"
+    depends_on:
+      server:
+        condition: service_healthy
+    networks:
+      - vbank-network
+
+volumes:
+  mysql_data:
+
+networks:
+  vbank-network:
+    driver: bridge

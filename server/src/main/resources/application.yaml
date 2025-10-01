@@ -1,0 +1,98 @@
+spring:
+  application:
+    name: bank-service
+  
+  server:
+    port: 8888
+    servlet:
+      context-path: /
+  
+  datasource:
+    url: jdbc:mysql://localhost:3306/vbank
+    username: ${DB_USERNAME:vbank}
+    password: ${DB_PASSWORD:vbank}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQLDialect
+        use_sql_comments: true
+        jdbc:
+          time_zone: UTC
+        type:
+          enum_type: STRING
+
+# JWT Configuration
+jwt:
+  signerKey: ${JWT_SIGNER_KEY:T8n9uQUag43p2EysKjWcCZwvU32GcvIDAyRmZQSIjFRlJy7KjnsFGOmfUA15cK1c}
+
+# VNPay Configuration
+vnpay:
+  pay-url: ${VNPAY_PAY_URL}
+  tmn-code: ${VNPAY_TMN_CODE} 
+  secret-key: ${VNPAY_SECRET_KEY}
+  return-url: ${VNPAY_RETURN_URL}
+  version: "2.1.0"
+  command: "pay"
+  order-type: "other"
+
+# CORS Configuration
+cors:
+  allowed-origins: 
+    - "http://localhost:8888"
+  allowed-methods:
+    - "GET"
+    - "POST"
+    - "PUT"
+    - "DELETE"
+    - "OPTIONS"
+  allowed-headers: "*"
+  allow-credentials: true
+
+# Swagger Configuration
+swagger:
+  title: "API Documentation"
+  version: "1.0.0"
+  description: "API Documentation"
+
+# Security Configuration
+security:
+  public-post-endpoints:
+    - "/auth/token"
+    - "auth/logout"
+    - "/auth/introspect"
+    - "api/users/create"
+    - "/bank/create"
+    - "/bank/transfer"
+    - "/v3/api-docs/**"
+    - "/swagger-ui.html"
+    - "/swagger-ui/**"
+    - "/loanOffer"
+    - "/fastLoan/**"
+    - "/signupLoan"
+  
+  public-get-endpoints:
+    - "/api/v1/**"
+    - "/v3/api-docs/**"
+    - "/swagger-ui.html"
+    - "/swagger-ui/**"
+    - "/bank-summary"
+    - "/loanOffers"
+    - "/loanOffer"
+    - "bank/getUser/**"
+    - "bank/info/**"
+    - "api/users/getname/**"
+    - "api/users/get-by-username/**"
+    - "api/users/generate-users/**"
+    - "/api/loan/getAll"
+    - "/monthly-summary/**"
+    - "/api/users/forgotPassword/**"
+  
+  public-get-role-admin:
+    - "/api/users/"
+    - "api/users/user-registration/**"
+
