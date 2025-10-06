@@ -11,6 +11,8 @@ import java.math.BigDecimal;
 @Data
 public class AccountBankDTO {
 
+    private Long id;
+
     @NotNull(message = "User ID cannot be null")
     private Long userId;
 
@@ -23,4 +25,6 @@ public class AccountBankDTO {
 
     @NotNull(message = "Balance cannot be null")
     private BigDecimal balance;
+
+    private java.sql.Timestamp createdAt;
 }

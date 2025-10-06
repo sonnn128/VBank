@@ -6,6 +6,7 @@ import org.springframework.security.access.prepost.PostAuthorize;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Set;
 
 @Service
@@ -28,5 +29,7 @@ public interface AccountBankService {
     public Set<AccountBank> findAccountBank(Long userId);
 
     public String getNameUser(String accountNumber);
+
+    public List<AccountBankDTO> getAccountsByUser(Long userId);
 
 }

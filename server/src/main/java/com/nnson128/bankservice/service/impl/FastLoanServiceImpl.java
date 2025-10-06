@@ -27,7 +27,7 @@ public class FastLoanServiceImpl implements FastLoanService {
         User user = userRepository.findById(userId).orElseThrow( () -> new RuntimeException("User not found"));
         if(user.getFastLoan() != null) throw new RuntimeException("Fast loan already exists");
         fastLoan.setUser(user);
-        Set<AccountBank> bank = accountRepository.findByUserId(userId);
+        Set<AccountBank> bank = accountRepository.findByUser_Id(userId);
         if(bank.isEmpty()){
             throw new RuntimeException("User " + user.getUsername() + " not exits banks");
         }

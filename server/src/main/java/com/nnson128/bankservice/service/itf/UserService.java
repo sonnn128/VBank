@@ -39,4 +39,10 @@ public interface UserService {
     public String getEmailByUsername(String username);
 
     public boolean disableUser(Long id);
+
+    @PreAuthorize("hasRole('ROLE_ADMIN')")
+    public List<UserDTO> searchUsers(String firstName, String lastName, String username, String email);
+
+    @PreAuthorize("hasRole('ROLE_ADMIN')")
+    public UserDTO updateUserStatus(Long id, Boolean status);
 }

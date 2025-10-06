@@ -10,9 +10,19 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * RESTful API v1 for Loan Offer Management
+ * 
+ * Endpoints:
+ * GET    /api/v1/loan-offers              - Get all loan offers
+ * POST   /api/v1/loan-offers              - Create new loan offer
+ * GET    /api/v1/loan-offers/{id}         - Get loan offer by ID
+ * PUT    /api/v1/loan-offers/{id}         - Update loan offer
+ * DELETE /api/v1/loan-offers/{id}         - Delete loan offer
+ */
 @RequiredArgsConstructor
 @RestController
-@RequestMapping("/loanOffer")
+@RequestMapping("/api/v1/loan-offers")
 public class LoanOfferController {
 
     private final LoanOfferService loanOfferService;

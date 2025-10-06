@@ -17,6 +17,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -214,6 +215,28 @@ public class UserServiceImpl implements UserService {
         return true;
     }
 
+    @Override
+    public List<UserDTO> searchUsers(String firstName, String lastName, String username, String email) {
+        List<User> users = userRepository.findByFirstNameContainingIgnoreCaseAndLastNameContainingIgnoreCaseAndUsernameContainingIgnoreCaseAndEmailContainingIgnoreCase(
+            firstName != null ? firstName : "",
+            lastName != null ? lastName : "",
+            username != null ? username : "",
+            email != null ? email : ""
+        );
+        return users.stream()
+                .map(this::convertToDTO)
+                .collect(Collectors.toList());
+    }
 
+    @Override
+    public UserDTO updateUserStatus(Long id, Boolean status) {
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+        
+        user.setDisabled(!status);
+        User savedUser = userRepository.save(user);
+        
+        return convertToDTO(savedUser);
+    }
 
 }

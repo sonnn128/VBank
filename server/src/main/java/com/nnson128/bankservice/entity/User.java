@@ -37,7 +37,10 @@ public class User {
     private String email;
     private String phone;
     private Date dob;
+    
+    @Enumerated(EnumType.STRING)
     private Role role;
+    
     private boolean isDisabled;
 
 

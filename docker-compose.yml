@@ -9,10 +9,14 @@ services:
       MYSQL_DATABASE: vbank
       MYSQL_USER: vbank
       MYSQL_PASSWORD: vbank
+      MYSQL_CHARSET: utf8mb4
+      MYSQL_COLLATION: utf8mb4_unicode_ci
     ports:
       - "3306:3306"
     volumes:
       - mysql_data:/var/lib/mysql
+      - ./init.sql:/docker-entrypoint-initdb.d/01-init.sql
+      - ./sample-data.sql:/docker-entrypoint-initdb.d/02-sample-data.sql
     networks:
       - vbank-network
     healthcheck:
@@ -34,11 +38,11 @@ services:
         condition: service_healthy
     networks:
       - vbank-network
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8888/actuator/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
+    # healthcheck:
+    #   test: ["CMD", "curl", "-f", "http://localhost:8888/actuator/health"]
+    #   interval: 30s
+    #   timeout: 10s
+    #   retries: 3
 
   client:
     build: ./client
@@ -46,8 +50,7 @@ services:
     ports:
       - "3000:80"
     depends_on:
-      server:
-        condition: service_healthy
+      - server
     networks:
       - vbank-network
 

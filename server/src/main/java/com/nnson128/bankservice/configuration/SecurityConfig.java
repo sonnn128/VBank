@@ -2,6 +2,7 @@ package com.nnson128.bankservice.configuration;
 
 import lombok.Getter;
 import lombok.Setter;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -34,19 +35,28 @@ import java.util.List;
 @Setter
 public class SecurityConfig {
 
+    @Value("${jwt.signerKey}")
+    private String signerKey;
+
     private List<String> publicPostEndpoints;
     private List<String> publicGetEndpoints;
     private List<String> publicGetRoleAdmin;
 
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain filterChain(HttpSecurity http, JwtDecoder jwtDecoder) throws Exception {
         http.cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.POST, publicPostEndpoints.toArray(new String[0])).permitAll()
-                        .requestMatchers(HttpMethod.GET, publicGetEndpoints.toArray(new String[0])).permitAll()
-                        .requestMatchers(HttpMethod.GET, publicGetRoleAdmin.toArray(new String[0])).hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.DELETE,"/loanOffer/**").permitAll()
-                        .requestMatchers(HttpMethod.PUT,"/loanOffer/**","api/users/updatePassword/**").permitAll()
+                        .requestMatchers("/api/v1/test/**").permitAll()
+                        .requestMatchers("/api/v1/auth/**").permitAll()
+                        .requestMatchers("/api/v1/users").permitAll()
+                        .requestMatchers("/api/v1/users/username/**").permitAll()
+                        .requestMatchers("/api/v1/accounts/account-number/**").permitAll()
+                        .requestMatchers("/api/v1/accounts/types").permitAll()
+                        .requestMatchers("/api/v1/loan-offers").permitAll()
+                        .requestMatchers("/v3/api-docs/**").permitAll()
+                        .requestMatchers("/swagger-ui.html").permitAll()
+                        .requestMatchers("/swagger-ui/**").permitAll()
+                        .requestMatchers("/actuator/health").permitAll()
                         .anyRequest().authenticated()
                 )
 //                .oauth2Login(oauth2 -> oauth2
@@ -55,7 +65,7 @@ public class SecurityConfig {
 //                        .failureUrl("/oauth2/loginFailure")
 //                )
                 .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwtConfigurer -> jwtConfigurer
-                        .decoder(jwtDecoder())
+                        .decoder(jwtDecoder)
                         .jwtAuthenticationConverter(jwtAuthenticationConverter())
                 ))
                 .csrf(AbstractHttpConfigurer::disable);
@@ -75,7 +85,7 @@ public class SecurityConfig {
     }
 
     @Bean
-    JwtDecoder jwtDecoder(@Value("${jwt.signerKey}") String signerKey) {
+    JwtDecoder jwtDecoder() {
         SecretKeySpec secretKeySpec = new SecretKeySpec(signerKey.getBytes(), "HS512");
         return NimbusJwtDecoder.withSecretKey(secretKeySpec)
                 .macAlgorithm(MacAlgorithm.HS512)
@@ -84,7 +94,7 @@ public class SecurityConfig {
 
     @Bean
     PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder(10);
+        return new BCryptPasswordEncoder();
     }
 
     @Bean

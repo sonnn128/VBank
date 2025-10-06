@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { Card, Typography, Table, DatePicker, Select, Button, Row, Col, Statistic } from 'antd'
 import { SwapOutlined, DollarOutlined } from '@ant-design/icons'
-import { useAuth } from '../contexts/AuthContext'
+import { useAppSelector } from '../store/hooks'
 import api from '../services/authService'
 import dayjs from 'dayjs'
 
@@ -10,7 +10,7 @@ const { RangePicker } = DatePicker
 const { Option } = Select
 
 const TransactionDetails = () => {
-  const { user } = useAuth()
+  const { user } = useAppSelector((state) => state.auth)
   const [transactions, setTransactions] = useState([])
   const [loading, setLoading] = useState(true)
   const [filters, setFilters] = useState({
@@ -30,7 +30,7 @@ const TransactionDetails = () => {
   const fetchTransactions = async () => {
     try {
       setLoading(true)
-      let url = `/api/transaction-details/user/${user.id}`
+      let url = `/api/v1/transactions`
       
       const params = new URLSearchParams()
       if (filters.dateRange && filters.dateRange.length === 2) {
@@ -46,7 +46,7 @@ const TransactionDetails = () => {
       }
 
       const response = await api.get(url)
-      const transactionData = response.data.result || []
+      const transactionData = response.data.result?.content || []
       setTransactions(transactionData)
       
       // Calculate summary

@@ -9,6 +9,8 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PostAuthorize;
@@ -18,159 +20,286 @@ import org.springframework.web.bind.annotation.*;
 import java.time.LocalDate;
 import java.util.List;
 
+/**
+ * RESTful API v1 for User Management
+ * 
+ * Endpoints:
+ * GET    /api/v1/users              - Get all users (paginated)
+ * GET    /api/v1/users/{id}         - Get user by ID
+ * POST   /api/v1/users              - Create new user
+ * PUT    /api/v1/users/{id}         - Update user
+ * DELETE /api/v1/users/{id}         - Delete user
+ * GET    /api/v1/users/search       - Search users
+ * PATCH  /api/v1/users/{id}/status  - Update user status
+ */
 @RestController
-@RequestMapping("/api/users")
+@RequestMapping("/api/v1/users")
 @RequiredArgsConstructor
 public class UserController {
     private final UserService userService;
     private final UserRepository userRepository;
 
-    @PostMapping("/create")
-    public ApiResponse<UserDTO> createUser(@Valid @RequestBody UserDTO user){
-        System.out.println("createUser called with: " + user);
-
-        try {
-            return ApiResponse.<UserDTO>builder()
-                    .code(HttpStatus.OK.value())
-                    .message("Create user success!")
-                    .result(userService.createUser(user))
-                    .build();
-        }
-        catch (Exception e) {
-            return ApiResponse.<UserDTO>builder()
-                    .code(HttpStatus.BAD_REQUEST.value())
-                    .message(e.getMessage())
-                    .result(null)
-                    .build();
-        }
-    }
-
-    @GetMapping("/info")
-    public ApiResponse<UserDTO> getUser(@RequestParam long id){
-        try {
-            return ApiResponse.<UserDTO>builder()
-                    .code(HttpStatus.OK.value())
-                    .message("Get user success!")
-                    .result(userService.getUser(id))
-                    .build();
-        }
-        catch (Exception e) {
-            return ApiResponse.<UserDTO>builder()
-                    .code(HttpStatus.BAD_REQUEST.value())
-                    .message(e.getMessage())
-                    .build();
-        }
-    }
-
-
-    @DeleteMapping("/info")
-    public ApiResponse<?> deleteUser(@RequestParam long id){
-        try{
-            return new ApiResponse<>(HttpStatus.OK.value(), "Delete success",userService.deleteUser(id));
-        }
-        catch (Exception e) {
-            return new ApiResponse<>(HttpStatus.BAD_REQUEST.value(), "Delete failed because "+ e.getMessage(), null);
-        }
-    }
-
-    @PutMapping("/info/{id}")
-    public ApiResponse<UserDTO> updateUser(@Valid @PathVariable Long id, @RequestBody UserDTO user){
-        try{
-            return ApiResponse.<UserDTO>builder()
-                    .code(HttpStatus.OK.value())
-                    .message("Update user success!")
-                    .result(userService.updateUser(id,user))
-                    .build();
-        }
-        catch (Exception e) {
-            return ApiResponse.<UserDTO>builder()
-                    .code(HttpStatus.BAD_REQUEST.value())
-                    .message(e.getMessage())
-                    .result(null)
-                    .build();
-        }
-    }
-
-    @GetMapping("/all")
-    public ApiResponse<List<UserDTO>> getAllUsers(){
-        return ApiResponse.<List<UserDTO>>builder()
-                .code(HttpStatus.OK.value())
-                .message("Get all users success!")
-                .result(userService.getUsers())
+    // Helper methods for consistent response handling
+    private <T> ResponseEntity<ApiResponse<T>> createResponse(T data, String message, HttpStatus status) {
+        ApiResponse<T> response = ApiResponse.<T>builder()
+                .code(status.value())
+                .message(message)
+                .result(data)
                 .build();
+        return ResponseEntity.status(status).body(response);
     }
 
-    @GetMapping("/generate-users")
-    public List<UserDTO> generateUsers() {
-        return userService.create100Users();
+    private <T> ResponseEntity<ApiResponse<T>> success(T data, String message) {
+        return createResponse(data, message, HttpStatus.OK);
+    }
+
+    private <T> ResponseEntity<ApiResponse<T>> success(T data, String message, HttpStatus status) {
+        return createResponse(data, message, status);
+    }
+
+    private <T> ResponseEntity<ApiResponse<T>> error(String message, HttpStatus status) {
+        return createResponse(null, message, status);
+    }
+
+    private <T> ResponseEntity<ApiResponse<T>> badRequest(String message) {
+        return error(message, HttpStatus.BAD_REQUEST);
+    }
+
+    private <T> ResponseEntity<ApiResponse<T>> notFound(String message) {
+        return error(message, HttpStatus.NOT_FOUND);
+    }
+
+    private <T> ResponseEntity<ApiResponse<T>> internalError(String message) {
+        return error(message, HttpStatus.INTERNAL_SERVER_ERROR);
+    }
+
+    /**
+     * Create new user
+     * POST /api/v1/users
+     */
+    @PostMapping
+    public ResponseEntity<ApiResponse<UserDTO>> createUser(@Valid @RequestBody UserDTO user){
+        try {
+            UserDTO createdUser = userService.createUser(user);
+            return success(createdUser, "User created successfully", HttpStatus.CREATED);
+        } catch (IllegalArgumentException e) {
+            return badRequest(e.getMessage());
+        } catch (Exception e) {
+            return internalError("Failed to create user: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Get user by ID
+     * GET /api/v1/users/{id}
+     */
+    @GetMapping("/{id}")
+    public ResponseEntity<ApiResponse<UserDTO>> getUserById(@PathVariable Long id){
+        try {
+            UserDTO user = userService.getUser(id);
+            if (user == null) {
+                return notFound("User not found with ID: " + id);
+            }
+            return success(user, "User retrieved successfully");
+        } catch (Exception e) {
+            return internalError("Failed to retrieve user: " + e.getMessage());
+        }
     }
 
 
+    /**
+     * Delete user
+     * DELETE /api/v1/users/{id}
+     */
+    @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('ROLE_ADMIN')")
+    public ResponseEntity<ApiResponse<Void>> deleteUser(@PathVariable Long id){
+        try{
+            boolean deleted = userService.deleteUser(id);
+            if (!deleted) {
+                return notFound("User not found with ID: " + id);
+            }
+            return success(null, "User deleted successfully");
+        } catch (Exception e) {
+            return internalError("Failed to delete user: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Update user
+     * PUT /api/v1/users/{id}
+     */
+    @PutMapping("/{id}")
+    public ResponseEntity<ApiResponse<UserDTO>> updateUser(@PathVariable Long id, @Valid @RequestBody UserDTO user){
+        try{
+            UserDTO updatedUser = userService.updateUser(id, user);
+            if (updatedUser == null) {
+                return notFound("User not found with ID: " + id);
+            }
+            return success(updatedUser, "User updated successfully");
+        } catch (IllegalArgumentException e) {
+            return badRequest(e.getMessage());
+        } catch (Exception e) {
+            return internalError("Failed to update user: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Get all users with pagination
+     * GET /api/v1/users
+     */
     @GetMapping
-    public Page<User> getUsers(@RequestParam(defaultValue = "0") int page,
-                               @RequestParam(defaultValue = "5") int size) {
-        return userRepository.findAll(PageRequest.of(page, size));
+    @PreAuthorize("hasRole('ROLE_ADMIN')")
+    public ResponseEntity<ApiResponse<Page<User>>> getAllUsers(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "createdAt,desc") String sort,
+            @RequestParam(required = false) String search) {
+        try {
+            Sort sortObj = Sort.by(sort.split(",")[0]);
+            if (sort.contains("desc")) {
+                sortObj = sortObj.descending();
+            } else {
+                sortObj = sortObj.ascending();
+            }
+            
+            Pageable pageable = PageRequest.of(page, size, sortObj);
+            Page<User> users = userRepository.findAll(pageable);
+            
+            return success(users, "Users retrieved successfully");
+        } catch (Exception e) {
+            return internalError("Failed to retrieve users: " + e.getMessage());
+        }
     }
 
-    @GetMapping("/user-registration/by-day")
-    public ApiResponse<List<Long>> getUserRegistrationCountByDayOfMonth(
+    /**
+     * Search users by various criteria
+     * GET /api/v1/users/search
+     */
+    @GetMapping("/search")
+    @PreAuthorize("hasRole('ROLE_ADMIN')")
+    public ResponseEntity<ApiResponse<List<UserDTO>>> searchUsers(
+            @RequestParam(required = false) String username,
+            @RequestParam(required = false) String email,
+            @RequestParam(required = false) String fullName,
+            @RequestParam(required = false) String phoneNumber) {
+        try {
+            List<UserDTO> users = userService.searchUsers(username, email, fullName, phoneNumber);
+            return success(users, "Users found successfully");
+        } catch (Exception e) {
+            return internalError("Failed to search users: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Generate test users (for development only)
+     * POST /api/v1/users/generate
+     */
+    @PostMapping("/generate")
+    @PreAuthorize("hasRole('ROLE_ADMIN')")
+    public ResponseEntity<ApiResponse<List<UserDTO>>> generateUsers() {
+        try {
+            List<UserDTO> users = userService.create100Users();
+            return success(users, "Test users generated successfully");
+        } catch (Exception e) {
+            return internalError("Failed to generate users: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Get user registration statistics by day
+     * GET /api/v1/users/statistics/registration-by-day
+     */
+    @GetMapping("/statistics/registration-by-day")
+    @PreAuthorize("hasRole('ROLE_ADMIN')")
+    public ResponseEntity<ApiResponse<List<Long>>> getUserRegistrationCountByDayOfMonth(
             @RequestParam int year, @RequestParam int month) {
-        List<Long> dailyUserCounts = userService.getUserRegistrationCountByMonthAndDay(year, month);
-        return ApiResponse.<List<Long>>builder()
-                .code(HttpStatus.OK.value())
-                .message("Get daily registration count for the specified month success!")
-                .result(dailyUserCounts)
-                .build();
+        try {
+            List<Long> dailyUserCounts = userService.getUserRegistrationCountByMonthAndDay(year, month);
+            return success(dailyUserCounts, "Daily registration count retrieved successfully");
+        } catch (Exception e) {
+            return internalError("Failed to retrieve registration statistics: " + e.getMessage());
+        }
     }
 
-    @GetMapping("/getname")
-    public String getFullName(@RequestParam String userName) {
-        return userService.getFullName(userName);
+    /**
+     * Get user full name by username
+     * GET /api/v1/users/username/{username}/fullname
+     */
+    @GetMapping("/username/{username}/fullname")
+    public ResponseEntity<ApiResponse<String>> getFullName(@PathVariable String username) {
+        try {
+            String fullName = userService.getFullName(username);
+            return success(fullName, "Full name retrieved successfully");
+        } catch (Exception e) {
+            return notFound("User not found with username: " + username);
+        }
     }
 
-    @GetMapping("/get-by-username")
-    public User getByUserName(@RequestParam String username){
-        return userService.getUserByUserName(username);
+    /**
+     * Get user by username
+     * GET /api/v1/users/username/{username}
+     */
+    @GetMapping("/username/{username}")
+    public ResponseEntity<ApiResponse<User>> getUserByUsername(@PathVariable String username){
+        try {
+            User user = userService.getUserByUserName(username);
+            if (user == null) {
+                return notFound("User not found with username: " + username);
+            }
+            return success(user, "User retrieved successfully");
+        } catch (Exception e) {
+            return internalError("Failed to retrieve user: " + e.getMessage());
+        }
     }
 
-
-    @PutMapping("/updatePassword/{username}")
-    public ResponseEntity<String> updatePassword(@PathVariable String username, @RequestParam String password) {
+    /**
+     * Update user password
+     * PUT /api/v1/users/username/{username}/password
+     */
+    @PutMapping("/username/{username}/password")
+    public ResponseEntity<ApiResponse<Void>> updatePassword(
+            @PathVariable String username, 
+            @RequestParam String password) {
         try{
             userService.updatePassword(username, password);
-            return ResponseEntity.ok("Password updated successfully");
-        }
-        catch (Exception e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+            return success(null, "Password updated successfully");
+        } catch (Exception e) {
+            return badRequest("Failed to update password: " + e.getMessage());
         }
     }
 
-    @GetMapping("/forgotPassword/{username}")
-    public String forgotPassword(@PathVariable String username) {
+    /**
+     * Get user email for password recovery
+     * GET /api/v1/users/username/{username}/email
+     */
+    @GetMapping("/username/{username}/email")
+    public ResponseEntity<ApiResponse<String>> getUserEmail(@PathVariable String username) {
         try{
-            return userService.getEmailByUsername(username);
-        }
-        catch (Exception e) {
-            return e.getMessage();
+            String email = userService.getEmailByUsername(username);
+            return success(email, "Email retrieved successfully");
+        } catch (Exception e) {
+            return notFound("User not found with username: " + username);
         }
     }
 
-    @PostMapping("/disable/{id}")
-    public ApiResponse<?> disableUser(@PathVariable long id) {
+    /**
+     * Update user status (enable/disable)
+     * PATCH /api/v1/users/{id}/status
+     */
+    @PatchMapping("/{id}/status")
+    @PreAuthorize("hasRole('ROLE_ADMIN')")
+    public ResponseEntity<ApiResponse<UserDTO>> updateUserStatus(
+            @PathVariable Long id, 
+            @RequestParam Boolean isActive) {
         try {
-            return ApiResponse.builder()
-                    .code(HttpStatus.OK.value())
-                    .message("Disable user success!")
-                    .result(userService.disableUser(id))
-                    .build();
-        }
-        catch (Exception e) {
-            return ApiResponse.builder()
-                    .code(HttpStatus.BAD_REQUEST.value())
-                    .message(e.getMessage())
-
-                    .build();
+            UserDTO user = userService.updateUserStatus(id, isActive);
+            if (user == null) {
+                return notFound("User not found with ID: " + id);
+            }
+            return success(user, "User status updated successfully");
+        } catch (Exception e) {
+            return internalError("Failed to update user status: " + e.getMessage());
         }
     }
 }

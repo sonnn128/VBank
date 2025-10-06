@@ -9,6 +9,7 @@ import com.nnson128.bankservice.service.itf.LoanService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
@@ -32,11 +33,22 @@ public class LoanServiceImpl implements LoanService {
 
     @Override
     public Loan createLoan(Long userId, Long loanOfferId) {
+        // Log để debug
+        System.out.println("🔍 LoanServiceImpl.createLoan called with userId: " + userId + ", loanOfferId: " + loanOfferId);
+        
+        // Kiểm tra tham số đầu vào
+        if (userId == null) {
+            System.out.println("❌ User ID is null!");
+            throw new RuntimeException("User ID cannot be null");
+        }
+        if (loanOfferId == null) {
+            System.out.println("❌ Loan Offer ID is null!");
+            throw new RuntimeException("Loan Offer ID cannot be null");
+        }
+
         // Kiểm tra xem người dùng có tồn tại không
-        checkExits(userId);
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("User does not exist"));
-
 
         // Kiểm tra xem người dùng đã có khoản vay chưa
         Loan existingLoan = loanRepository.findByUserId(userId);
@@ -51,21 +63,23 @@ public class LoanServiceImpl implements LoanService {
         // Tạo mới khoản vay
         Loan loan = new Loan();
         loan.setLoanOffer(loanOffer);
-        loan.setStatus("Completed");
+        loan.setStatus("PENDING");
+        loan.setLoanAmount(loanOffer.getMaxAmount());
+        loan.setRemainingAmount(loanOffer.getMaxAmount());
 
 
         // Gán người dùng vào khoản vay (danh sách users)
         loan.setUsers(Collections.singletonList(user));  // Gán người dùng vào danh sách users của Loan
 
         // Lấy danh sách tài khoản ngân hàng của người dùng
-        Set<AccountBank> accountBanks = accountRepository.findByUserId(userId);
+        Set<AccountBank> accountBanks = accountRepository.findByUser_Id(userId);
         if (accountBanks == null || accountBanks.isEmpty()) {
             throw new RuntimeException("No bank accounts found for user");
         }
 
         // Cập nhật số dư của tài khoản ngân hàng (giả sử cập nhật tài khoản đầu tiên)
         AccountBank accountBank = accountBanks.iterator().next();  // Giả sử có ít nhất 1 tài khoản
-        accountBank.setBalance(accountBank.getBalance().add(loanOffer.getLoanAmount()));
+        accountBank.setBalance(accountBank.getBalance().add(loanOffer.getMaxAmount()));
 
         // Lưu tài khoản ngân hàng và khoản vay
         accountRepository.save(accountBank); // Lưu tài khoản ngân hàng đã cập nhật
@@ -80,7 +94,7 @@ public class LoanServiceImpl implements LoanService {
 
     @Override
     public LoanDetail fastLoan(Long userId) {
-        Set<AccountBank> accountBanks = accountRepository.findByUserId(userId);
+        Set<AccountBank> accountBanks = accountRepository.findByUser_Id(userId);
         if (accountBanks != null) {
             throw new RuntimeException("Your account bank not exits");
         }
@@ -90,7 +104,7 @@ public class LoanServiceImpl implements LoanService {
 
     @Override
     public boolean pay(Long userId, Long loanId) {
-//        Set<AccountBank> accountBanks = accountRepository.findByUserId(userId);
+//        Set<AccountBank> accountBanks = accountRepository.findByUser_Id(userId);
 //        LoanOffer = loanRepository.
 //        for (AccountBank accountBank : accountBanks) {
 //            if(accountBank.getBalance() < )
@@ -98,13 +112,6 @@ public class LoanServiceImpl implements LoanService {
         return false;
     }
 
-    private boolean checkExits(Long userId){
-        User user = userRepository.findById(userId).get();
-        if (user.getLoan() == null){
-            return false;
-        }
-        else throw new RuntimeException("This account has existed loans");
-    }
 
 
 

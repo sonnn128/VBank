@@ -1,82 +1,149 @@
 package com.nnson128.bankservice.controller;
 
+import com.nnson128.bankservice.dto.TransactionDetailsDTO;
 import com.nnson128.bankservice.dto.response.ApiResponse;
-import com.nnson128.bankservice.entity.TransactionDetails;
-import com.nnson128.bankservice.repository.TransactionDetailsRepository;
 import com.nnson128.bankservice.service.itf.TransactionDetailsService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 @RestController
+@RequestMapping("/api/v1/transactions")
 @RequiredArgsConstructor
 public class TransactionDetailsController {
-
+    
     private final TransactionDetailsService transactionDetailsService;
-    private final TransactionDetailsRepository transactionDetailsRepository;
-
-    @GetMapping("/transactions/stats")
-    public ApiResponse<Map<String, Object>> getTransactionStatsByDateAndBankNumber(
-            @RequestParam("date") String date,
-            @RequestParam("bankNumber") String bankNumber) {
-
-        LocalDate transactionDate = LocalDate.parse(date);
-        long transactionCount = transactionDetailsService.getTransactionCountByDateAndBankNumber(transactionDate, bankNumber);
-        BigDecimal transactionSum = transactionDetailsService.getTransactionSumByDateAndBankNumber(transactionDate, bankNumber);
-
-        Map<String, Object> result = new HashMap<>();
-        result.put("transactionCount", transactionCount);
-        result.put("transactionSum", transactionSum);
-
-        return ApiResponse.<Map<String, Object>>builder()
-                .code(HttpStatus.OK.value())
-                .message("Get transaction statistics success!")
-                .result(result)
-                .build();
+    
+    private <T> ResponseEntity<ApiResponse<T>> createResponse(T data, String message, HttpStatus status) {
+        ApiResponse<T> response = new ApiResponse<>();
+        response.setCode(status.value());
+        response.setMessage(message);
+        response.setResult(data);
+        return new ResponseEntity<>(response, status);
     }
 
-
-    @GetMapping("/bank-summary")
-    public ApiResponse<List<TransactionDetailsRepository.BankTransactionSummary>> getBankTransactionSummary() {
-        List<TransactionDetailsRepository.BankTransactionSummary> summary = transactionDetailsService.getTransactionSummaryByBankNumber();
-        return ApiResponse.<List<TransactionDetailsRepository.BankTransactionSummary>>builder()
-                .code(HttpStatus.OK.value())
-                .message("Get bank transaction summary success!")
-                .result(summary)
-                .build();
+    private <T> ResponseEntity<ApiResponse<T>> success(T data, String message) {
+        return createResponse(data, message, HttpStatus.OK);
     }
 
-    @PreAuthorize("hasRole('ROLE_ADMIN')")
-    @GetMapping("/transactions")
-    public Page<TransactionDetails> getTransactionDetails(
+    private <T> ResponseEntity<ApiResponse<T>> success(T data, String message, HttpStatus status) {
+        return createResponse(data, message, status);
+    }
+
+    private <T> ResponseEntity<ApiResponse<T>> error(String message, HttpStatus status) {
+        return createResponse(null, message, status);
+    }
+
+    private <T> ResponseEntity<ApiResponse<T>> badRequest(String message) {
+        return error(message, HttpStatus.BAD_REQUEST);
+    }
+
+    private <T> ResponseEntity<ApiResponse<T>> notFound(String message) {
+        return error(message, HttpStatus.NOT_FOUND);
+    }
+
+    private <T> ResponseEntity<ApiResponse<T>> internalError(String message) {
+        return error(message, HttpStatus.INTERNAL_SERVER_ERROR);
+    }
+    
+    /**
+     * Get all transactions for a user
+     * GET /api/v1/transactions/user/{userId}
+     */
+    @GetMapping("/user/{userId}")
+    public ResponseEntity<ApiResponse<List<TransactionDetailsDTO>>> getTransactionsByUser(@PathVariable Long userId) {
+        try {
+            List<TransactionDetailsDTO> transactions = transactionDetailsService.getTransactionsByUser(userId);
+            return success(transactions, "Transactions retrieved successfully");
+        } catch (Exception e) {
+            return internalError("Failed to retrieve transactions: " + e.getMessage());
+        }
+    }
+    
+    /**
+     * Get transactions for a user with pagination
+     * GET /api/v1/transactions/user/{userId}?page=0&size=10
+     */
+    @GetMapping("/user/{userId}/paged")
+    public ResponseEntity<ApiResponse<Page<TransactionDetailsDTO>>> getTransactionsByUserPaged(
+            @PathVariable Long userId,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "5") int size) {
-
-        // Tạo đối tượng Pageable với thông tin page và size
-        Pageable pageable = PageRequest.of(page, size);
-
-        // Lấy dữ liệu phân trang từ repository
-        return transactionDetailsRepository.findAll(pageable);
+            @RequestParam(defaultValue = "10") int size) {
+        try {
+            Pageable pageable = PageRequest.of(page, size);
+            Page<TransactionDetailsDTO> transactions = transactionDetailsService.getTransactionsByUser(userId, pageable);
+            return success(transactions, "Transactions retrieved successfully");
+        } catch (Exception e) {
+            return internalError("Failed to retrieve transactions: " + e.getMessage());
+        }
     }
-
-    @GetMapping("/monthly-summary")
-    public List<Object[]> getMonthlySummary(
-            @RequestParam int year,
-            @RequestParam int month) {
-        return transactionDetailsService.getMonthlyTransactionSummary(year, month);
+    
+    /**
+     * Get transactions for a user by date range
+     * GET /api/v1/transactions/user/{userId}/date-range?startDate=2025-01-01&endDate=2025-12-31
+     */
+    @GetMapping("/user/{userId}/date-range")
+    public ResponseEntity<ApiResponse<List<TransactionDetailsDTO>>> getTransactionsByDateRange(
+            @PathVariable Long userId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
+        try {
+            List<TransactionDetailsDTO> transactions = transactionDetailsService.getTransactionsByUserAndDateRange(userId, startDate, endDate);
+            return success(transactions, "Transactions retrieved successfully");
+        } catch (Exception e) {
+            return internalError("Failed to retrieve transactions: " + e.getMessage());
+        }
     }
-
+    
+    /**
+     * Get transactions for a user by account number
+     * GET /api/v1/transactions/user/{userId}/account/{accountNumber}
+     */
+    @GetMapping("/user/{userId}/account/{accountNumber}")
+    public ResponseEntity<ApiResponse<List<TransactionDetailsDTO>>> getTransactionsByAccount(
+            @PathVariable Long userId,
+            @PathVariable String accountNumber) {
+        try {
+            List<TransactionDetailsDTO> transactions = transactionDetailsService.getTransactionsByUserAndAccount(userId, accountNumber);
+            return success(transactions, "Transactions retrieved successfully");
+        } catch (Exception e) {
+            return internalError("Failed to retrieve transactions: " + e.getMessage());
+        }
+    }
+    
+    /**
+     * Get transaction by ID
+     * GET /api/v1/transactions/{id}
+     */
+    @GetMapping("/{id}")
+    public ResponseEntity<ApiResponse<TransactionDetailsDTO>> getTransactionById(@PathVariable Long id) {
+        try {
+            TransactionDetailsDTO transaction = transactionDetailsService.getTransactionById(id);
+            return success(transaction, "Transaction retrieved successfully");
+        } catch (Exception e) {
+            return notFound("Transaction not found with id: " + id);
+        }
+    }
+    
+    /**
+     * Create new transaction
+     * POST /api/v1/transactions
+     */
+    @PostMapping
+    public ResponseEntity<ApiResponse<TransactionDetailsDTO>> createTransaction(@RequestBody TransactionDetailsDTO transactionDetailsDTO) {
+        try {
+            TransactionDetailsDTO createdTransaction = transactionDetailsService.createTransaction(transactionDetailsDTO);
+            return success(createdTransaction, "Transaction created successfully", HttpStatus.CREATED);
+        } catch (Exception e) {
+            return internalError("Failed to create transaction: " + e.getMessage());
+        }
+    }
 }

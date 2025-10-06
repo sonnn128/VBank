@@ -7,17 +7,10 @@ services:
       MYSQL_DATABASE: vbank
       MYSQL_USER: vbank
       MYSQL_PASSWORD: vbank
+      MYSQL_CHARSET: utf8mb4
+      MYSQL_COLLATION: utf8mb4_unicode_ci
     ports:
       - "3306:3306"
     volumes:
       - ./data/mysql_data:/var/lib/mysql
-      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
-    networks:
-      - vbank-network
-
-volumes:
-  mysql_data:
-
-networks:
-  vbank-network:
-    driver: bridge
+      - ./backup.sql:/docker-entrypoint-initdb.d/backup.sql

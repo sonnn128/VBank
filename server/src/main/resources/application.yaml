@@ -62,18 +62,18 @@ swagger:
 # Security Configuration
 security:
   public-post-endpoints:
-    - "/auth/token"
-    - "auth/logout"
-    - "/auth/introspect"
-    - "api/users/create"
-    - "/bank/create"
-    - "/bank/transfer"
+    - "/api/v1/auth/token"
+    - "/api/v1/auth/logout"
+    - "/api/v1/auth/introspect"
+    - "/api/v1/users"
+    - "/api/v1/accounts"
+    - "/api/v1/accounts/transfer"
     - "/v3/api-docs/**"
     - "/swagger-ui.html"
     - "/swagger-ui/**"
-    - "/loanOffer"
-    - "/fastLoan/**"
-    - "/signupLoan"
+    - "/api/v1/loan-offers"
+    - "/api/v1/fast-loans/**"
+    - "/api/v1/loans"
   
   public-get-endpoints:
     - "/api/v1/**"

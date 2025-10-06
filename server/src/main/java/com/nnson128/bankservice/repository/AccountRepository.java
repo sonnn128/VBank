@@ -10,6 +10,6 @@ import java.util.Set;
 @Repository
 public interface AccountRepository extends JpaRepository<AccountBank, Long> {
     AccountBank findByAccountNumber(String accountNumber);
-    Set<AccountBank> findByUserId(Long userId);
+    Set<AccountBank> findByUser_Id(Long userId);
     AccountBank getUserByAccountNumber(String accountNumber);
 }

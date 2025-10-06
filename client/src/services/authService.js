@@ -13,8 +13,10 @@ const api = axios.create({
 api.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem('token')
+    console.log('🔑 Request interceptor - token:', token ? 'exists' : 'not found')
     if (token) {
       config.headers.Authorization = `Bearer ${token}`
+      console.log('🔑 Request interceptor - added Authorization header')
     }
     return config
   },
@@ -29,22 +31,24 @@ api.interceptors.response.use(
   (error) => {
     if (error.response?.status === 401) {
       localStorage.removeItem('token')
-      window.location.href = '/login'
+      localStorage.removeItem('currentUser')
+      // Don't redirect here, let the app handle it
+      console.log('🔒 Token expired, cleared from storage')
     }
     return Promise.reject(error)
   }
 )
 
 export const authService = {
-  login: (credentials) => api.post('/auth/token', credentials),
+  login: (form) => api.post('/api/v1/auth/token', form),
   
-  logout: (token) => api.post('/auth/logout', { token }),
+  logout: (token) => api.post('/api/v1/auth/logout', { token }),
   
-  introspect: (token) => api.post('/auth/introspect', { token }),
+  introspect: (token) => api.post('/api/v1/auth/introspect', { token }),
   
-  getUserByUsername: (username) => api.get(`/api/users/get-by-username?username=${username}`),
+  getUserByUsername: (username) => api.get(`/api/v1/users/username/${username}`),
   
-  register: (userData) => api.post('/api/users/create', userData),
+  register: (userData) => api.post('/api/v1/users', userData),
 }
 
 export default api
